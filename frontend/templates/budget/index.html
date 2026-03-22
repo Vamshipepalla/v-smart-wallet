@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% block title %}Budget — Virtual Smart Wallet{% endblock %}
+{% block page_title %}Budget{% endblock %}
+
+{% block content %}
+<!-- Month nav -->
+<div class="section-header mb-20">
+  <div>
+    <div class="section-title">🎯 Budget Tracker</div>
+    <div class="text-muted text-sm mt-4">{{ month_name }}</div>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center">
+    {% set pm = current_month - 1 if current_month > 1 else 12 %}
+    {% set py = current_year if current_month > 1 else current_year - 1 %}
+    <a href="{{ url_for('budget.index', year=py, month=pm) }}" class="btn btn-secondary btn-sm">‹ Prev</a>
+    {% set nm = current_month + 1 if current_month < 12 else 1 %}
+    {% set ny = current_year if current_month < 12 else current_year + 1 %}
+    <a href="{{ url_for('budget.index', year=ny, month=nm) }}" class="btn btn-secondary btn-sm">Next ›</a>
+    <button class="btn btn-primary" onclick="document.getElementById('addModal').classList.add('active')" type="button">+ Set Budget</button>
+  </div>
+</div>
+
+<!-- Summary -->
+{% if total_budget > 0 %}
+<div class="grid grid-3 mb-20" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
+  <div class="stat-card info">
+    <div class="stat-icon info">🎯</div>
+    <div class="stat-label">Total Budget</div>
+    <div class="stat-value">₹{{ "{:,.0f}".format(total_budget) }}</div>
+  </div>
+  <div class="stat-card danger">
+    <div class="stat-icon danger">💸</div>
+    <div class="stat-label">Total Spent</div>
+    <div class="stat-value">₹{{ "{:,.0f}".format(total_spent) }}</div>
+  </div>
+  <div class="stat-card {% if total_budget - total_spent >= 0 %}success{% else %}danger{% endif %}">
+    <div class="stat-icon {% if total_budget - total_spent >= 0 %}success{% else %}danger{% endif %}">{% if total_budget >= total_spent %}✅{% else %}⚠️{% endif %}</div>
+    <div class="stat-label">Remaining</div>
+    <div class="stat-value">₹{{ "{:,.0f}".format(total_budget - total_spent) }}</div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Budget cards -->
+<div class="grid grid-2" style="grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">
+  {% for bs in budget_status %}
+  <div class="card">
+    <div class="card-body">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+        <div style="display:flex;align-items:center;gap:10px">
+          <div style="width:40px;height:40px;border-radius:12px;background:{{ bs.category.color if bs.category else '#999' }}22;display:flex;align-items:center;justify-content:center;font-size:20px">
+            {{ bs.category.icon if bs.category else '💰' }}
+          </div>
+          <div>
+            <div style="font-weight:700">{{ bs.category.name if bs.category else 'Overall' }}</div>
+            <div class="text-muted text-xs">Budget · {{ month_name }}</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:6px">
+          <form method="POST" action="{{ url_for('budget.delete', id=bs.budget.id) }}" onsubmit="return confirm('Delete this budget?')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-sm btn-danger" style="padding:4px 8px">🗑️</button>
+          </form>
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;margin-bottom:8px">
+        <span class="text-sm text-muted">Spent: <strong>₹{{ "{:,.0f}".format(bs.spent) }}</strong></span>
+        <span class="text-sm text-muted">Budget: <strong>₹{{ "{:,.0f}".format(bs.budget.amount) }}</strong></span>
+      </div>
+
+      <div class="progress-bar-wrap mb-8">
+        <div class="progress-bar {{ bs.status }}" style="width:{{ [bs.pct, 100]|min }}%"></div>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span class="badge badge-{{ bs.status }}">{{ bs.pct }}% used</span>
+        <span class="text-sm {% if bs.remaining == 0 %}text-danger{% else %}text-muted{% endif %}">
+          {% if bs.remaining > 0 %}₹{{ "{:,.0f}".format(bs.remaining) }} left{% else %}⚠️ Exceeded{% endif %}
+        </span>
+      </div>
+
+      {% if bs.pct >= 100 %}
+      <div style="margin-top:10px;padding:8px 12px;background:rgba(239,68,68,0.1);border-radius:8px;color:var(--danger);font-size:12px;font-weight:600">
+        🚨 Budget exceeded by ₹{{ "{:,.0f}".format(bs.spent - bs.budget.amount) }}!
+      </div>
+      {% elif bs.pct >= bs.budget.alert_threshold %}
+      <div style="margin-top:10px;padding:8px 12px;background:rgba(245,158,11,0.1);border-radius:8px;color:#d97706;font-size:12px;font-weight:600">
+        ⚠️ Approaching budget limit ({{ bs.budget.alert_threshold|int }}% threshold)
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  {% else %}
+  <div class="card" style="grid-column:1/-1">
+    <div class="empty-state">
+      <div class="empty-icon">🎯</div>
+      <h3>No budgets for {{ month_name }}</h3>
+      <p>Set spending limits to stay on track</p>
+      <button class="btn btn-primary" onclick="document.getElementById('addModal').classList.add('active')" type="button">Set First Budget</button>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Add Budget Modal -->
+<div class="modal-overlay" id="addModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 class="modal-title">➕ Set Budget</h3>
+      <button class="modal-close" onclick="document.getElementById('addModal').classList.remove('active')" type="button">×</button>
+    </div>
+    <div class="modal-body">
+      <form method="POST" action="{{ url_for('budget.add') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group">
+          <label class="form-label">Category</label>
+          <select name="category_id" class="form-control">
+            <option value="">Overall Budget</option>
+            {% for cat in categories %}
+            <option value="{{ cat.id }}">{{ cat.icon }} {{ cat.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="grid grid-2">
+          <div class="form-group">
+            <label class="form-label">Month *</label>
+            <select name="month" class="form-control" required>
+              {% for m in range(1,13) %}
+              <option value="{{ m }}" {% if m == current_month %}selected{% endif %}>{{ ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1] }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Year *</label>
+            <select name="year" class="form-control" required>
+              {% for y in range(2022, 2027) %}
+              <option value="{{ y }}" {% if y == current_year %}selected{% endif %}>{{ y }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Budget Amount (₹) *</label>
+          <input type="number" name="amount" class="form-control" step="0.01" min="1" placeholder="e.g. 5000" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Alert Threshold (%)</label>
+          <input type="number" name="alert_threshold" class="form-control" value="80" min="1" max="100">
+          <div class="form-hint">Get notified when spending reaches this % of budget</div>
+        </div>
+        <div style="display:flex;gap:12px;justify-content:flex-end;margin-top:8px">
+          <button type="button" onclick="document.getElementById('addModal').classList.remove('active')" class="btn btn-secondary">Cancel</button>
+          <button type="submit" class="btn btn-primary">Set Budget</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.modal-overlay').forEach(function(overlay) {
+  overlay.addEventListener('click', function(e) {
+    if (e.target === this) this.classList.remove('active');
+  });
+});
+</script>
+{% endblock %}

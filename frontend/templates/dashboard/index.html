@@ -1,0 +1,241 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Virtual Smart Wallet{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<!-- Stats Grid -->
+<div class="grid grid-5 mb-20" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
+  <div class="stat-card primary">
+    <div class="stat-icon primary">💰</div>
+    <div class="stat-label">Total Balance</div>
+    <div class="stat-value">₹{{ "{:,.0f}".format(balance) }}</div>
+    <div class="stat-sub">All time net</div>
+  </div>
+  <div class="stat-card success">
+    <div class="stat-icon success">📈</div>
+    <div class="stat-label">Total Income</div>
+    <div class="stat-value">₹{{ "{:,.0f}".format(total_income) }}</div>
+    <div class="stat-sub">↑ ₹{{ "{:,.0f}".format(monthly_income) }} this month</div>
+  </div>
+  <div class="stat-card danger">
+    <div class="stat-icon danger">📉</div>
+    <div class="stat-label">Total Expenses</div>
+    <div class="stat-value">₹{{ "{:,.0f}".format(total_expenses) }}</div>
+    <div class="stat-sub">↓ ₹{{ "{:,.0f}".format(monthly_expense) }} this month</div>
+  </div>
+  {% if remaining_budget is not none %}
+  <div class="stat-card {% if remaining_budget < 0 %}danger{% elif remaining_budget < monthly_budget * 0.2 %}warning{% else %}info{% endif %}">
+    <div class="stat-icon {% if remaining_budget < 0 %}danger{% elif remaining_budget < monthly_budget * 0.2 %}warning{% else %}info{% endif %}">🎯</div>
+    <div class="stat-label">Remaining Budget</div>
+    <div class="stat-value">₹{{ "{:,.0f}".format(remaining_budget) }}</div>
+    <div class="stat-sub">of ₹{{ "{:,.0f}".format(monthly_budget) }} set</div>
+  </div>
+  {% else %}
+  <div class="stat-card info">
+    <div class="stat-icon info">🎯</div>
+    <div class="stat-label">Budget</div>
+    <div class="stat-value" style="font-size:16px;">Not Set</div>
+    <div class="stat-sub"><a href="{{ url_for('budget.index') }}" style="color:var(--info)">Set budget →</a></div>
+  </div>
+  {% endif %}
+  <div class="stat-card warning">
+    <div class="stat-icon warning">📅</div>
+    <div class="stat-label">Savings Rate</div>
+    <div class="stat-value">{% if monthly_income > 0 %}{{ "{:.0f}".format((monthly_income - monthly_expense) / monthly_income * 100) }}%{% else %}—{% endif %}</div>
+    <div class="stat-sub">{{ current_month }}</div>
+  </div>
+</div>
+
+<!-- Charts Row -->
+<div class="grid grid-2 mb-20" style="grid-template-columns:1fr 1fr">
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">📊 Income vs Expenses</h3>
+      <span class="badge badge-secondary">Last 6 months</span>
+    </div>
+    <div class="card-body">
+      <div class="chart-container" style="height:250px">
+        <canvas id="barChart"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">🥧 Spending by Category</h3>
+      <span class="badge badge-secondary">{{ current_month }}</span>
+    </div>
+    <div class="card-body">
+      <div class="chart-container" style="height:250px">
+        <canvas id="pieChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Accounts + Recent Transactions -->
+<div class="grid grid-2" style="grid-template-columns:1fr 1.5fr">
+  <!-- Accounts -->
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">🏦 Accounts</h3>
+      <a href="{{ url_for('accounts.index') }}" class="btn btn-sm btn-secondary">Manage</a>
+    </div>
+    <div class="card-body" style="padding:12px 20px">
+      {% if accounts %}
+        {% for acc in accounts %}
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border)">
+          <div style="display:flex;align-items:center;gap:12px">
+            <div style="width:38px;height:38px;border-radius:10px;background:{{ acc.color }}22;display:flex;align-items:center;justify-content:center;font-size:18px">
+              {% if acc.account_type == 'cash' %}💵{% elif acc.account_type == 'bank' %}🏦{% elif acc.account_type == 'upi' %}📱{% elif acc.account_type == 'credit' %}💳{% else %}💰{% endif %}
+            </div>
+            <div>
+              <div style="font-weight:600;font-size:14px">{{ acc.name }}</div>
+              <div class="text-muted text-xs">{{ acc.account_type|title }}</div>
+            </div>
+          </div>
+          <div style="font-family:var(--font-display);font-weight:700;color:{% if acc.balance >= 0 %}var(--success){% else %}var(--danger){% endif %}">
+            ₹{{ "{:,.0f}".format(acc.balance) }}
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty-state" style="padding:30px 20px">
+          <div class="empty-icon">🏦</div>
+          <p>No accounts yet</p>
+          <a href="{{ url_for('accounts.index') }}" class="btn btn-sm btn-primary">Add Account</a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Recent Transactions -->
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">🕐 Recent Transactions</h3>
+      <div style="display:flex;gap:8px">
+        <a href="{{ url_for('income.add') }}" class="btn btn-sm btn-success">+ Income</a>
+        <a href="{{ url_for('expenses.add') }}" class="btn btn-sm btn-danger">+ Expense</a>
+      </div>
+    </div>
+    {% if recent_transactions %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Description</th>
+            <th>Date</th>
+            <th style="text-align:right">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for tx in recent_transactions %}
+          <tr>
+            <td>
+              <div style="display:flex;align-items:center;gap:10px">
+                <div class="tx-icon {{ tx.type }}">{{ tx.icon if tx.type == 'expense' else '💰' }}</div>
+                <div>
+                  <div style="font-weight:600;font-size:13px">{{ tx.desc[:28] }}{% if tx.desc|length > 28 %}…{% endif %}</div>
+                  <span class="badge badge-{% if tx.type == 'income' %}success{% else %}danger{% endif %}" style="font-size:10px">{{ tx.type|title }}</span>
+                </div>
+              </div>
+            </td>
+            <td class="text-muted text-sm">{{ tx.date.strftime('%d %b') }}</td>
+            <td style="text-align:right;font-weight:700;color:{% if tx.type == 'income' %}var(--success){% else %}var(--danger){% endif %}">
+              {% if tx.type == 'income' %}+{% else %}−{% endif %}₹{{ "{:,.0f}".format(tx.amount) }}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <div class="empty-icon">📝</div>
+      <h3>No transactions yet</h3>
+      <p>Start by adding income or expenses</p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+var months = {{ months_labels|safe }};
+var incData = {{ income_data|safe }};
+var expData = {{ expense_data|safe }};
+var pieLabels = {{ pie_labels|safe }};
+var pieColors = {{ pie_colors|safe }};
+var pieValues = {{ pie_values|safe }};
+
+var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+var gridColor = isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.06)';
+var textColor = isDark ? '#94a3b8' : '#64748b';
+
+// Bar Chart
+var barCtx = document.getElementById('barChart');
+if (barCtx) {
+  new Chart(barCtx.getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: months,
+      datasets: [
+        {
+          label: 'Income',
+          data: incData,
+          backgroundColor: 'rgba(16,185,129,0.7)',
+          borderRadius: 6,
+          borderSkipped: false
+        },
+        {
+          label: 'Expenses',
+          data: expData,
+          backgroundColor: 'rgba(239,68,68,0.7)',
+          borderRadius: 6,
+          borderSkipped: false
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: textColor, font: { size: 12 } } } },
+      scales: {
+        x: { grid: { color: gridColor }, ticks: { color: textColor, maxRotation: 45 } },
+        y: { grid: { color: gridColor }, ticks: { color: textColor, callback: function(v){ return '₹' + v.toLocaleString(); } } }
+      }
+    }
+  });
+}
+
+// Pie Chart
+var pieCtx = document.getElementById('pieChart');
+if (pieCtx) {
+  if (pieValues.length > 0 && pieValues.some(function(v){ return v > 0; })) {
+    new Chart(pieCtx.getContext('2d'), {
+      type: 'doughnut',
+      data: {
+        labels: pieLabels,
+        datasets: [{
+          data: pieValues,
+          backgroundColor: pieColors,
+          borderWidth: 2,
+          borderColor: isDark ? '#111827' : '#ffffff'
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'right', labels: { color: textColor, font: { size: 11 }, padding: 12 } },
+          tooltip: { callbacks: { label: function(c){ return c.label + ': ₹' + c.raw.toLocaleString(); } } }
+        }
+      }
+    });
+  } else {
+    pieCtx.parentElement.innerHTML = '<div class="empty-state" style="padding:40px 20px"><div class="empty-icon">🥧</div><p>No spending data for this month</p></div>';
+  }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}Expenses — Virtual Smart Wallet{% endblock %}
+{% block page_title %}Expenses{% endblock %}
+
+{% block content %}
+<div class="section-header">
+  <div>
+    <div class="section-title">💸 Expense Records</div>
+    <div class="text-muted text-sm mt-4">Total all-time: <strong style="color:var(--danger)">₹{{ "{:,.2f}".format(total) }}</strong></div>
+  </div>
+  <a href="{{ url_for('expenses.add') }}" class="btn btn-danger">+ Add Expense</a>
+</div>
+
+<div class="card mb-20">
+  <div class="card-body" style="padding:16px 20px">
+    <form method="GET" action="{{ url_for('expenses.index') }}" style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap">
+      <div class="form-group" style="margin:0;min-width:140px">
+        <label class="form-label">Month</label>
+        <select name="month" class="form-control">
+          <option value="">All</option>
+          {% for m in range(1,13) %}
+          <option value="{{ m }}" {% if filter_month == m %}selected{% endif %}>{{ ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1] }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group" style="margin:0;min-width:110px">
+        <label class="form-label">Year</label>
+        <select name="year" class="form-control">
+          {% for y in range(2022, 2027) %}
+          <option value="{{ y }}" {% if filter_year == y %}selected{% endif %}>{{ y }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group" style="margin:0;min-width:160px">
+        <label class="form-label">Category</label>
+        <select name="category" class="form-control">
+          <option value="">All Categories</option>
+          {% for cat in categories %}
+          <option value="{{ cat.id }}" {% if filter_cat == cat.id %}selected{% endif %}>{{ cat.icon }} {{ cat.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn btn-primary">Filter</button>
+      <a href="{{ url_for('expenses.index') }}" class="btn btn-secondary">Reset</a>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  {% if expenses.items %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Description</th>
+          <th>Category</th>
+          <th>Amount</th>
+          <th>Date</th>
+          <th>Account</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for exp in expenses.items %}
+        <tr>
+          <td>
+            <div style="display:flex;align-items:center;gap:10px">
+              <div class="tx-icon expense">{{ exp.category.icon if exp.category else '💸' }}</div>
+              <span style="font-weight:600">{{ exp.description }}</span>
+            </div>
+          </td>
+          <td>
+            {% if exp.category %}
+            <span class="badge" style="background:{{ exp.category.color }}22;color:{{ exp.category.color }}">
+              {{ exp.category.name }}
+            </span>
+            {% else %}
+            <span class="text-muted">—</span>
+            {% endif %}
+          </td>
+          <td class="amount-negative">−₹{{ "{:,.2f}".format(exp.amount) }}</td>
+          <td class="text-muted text-sm">{{ exp.date.strftime('%d %b %Y') }}</td>
+          <td>
+            {% if exp.account %}
+            <span class="badge badge-info">{{ exp.account.name }}</span>
+            {% else %}<span class="text-muted">—</span>{% endif %}
+          </td>
+          <td>
+            <div style="display:flex;gap:6px">
+              <a href="{{ url_for('expenses.edit', id=exp.id) }}" class="btn btn-sm btn-secondary">✏️</a>
+              <form method="POST" action="{{ url_for('expenses.delete', id=exp.id) }}" onsubmit="return confirm('Delete this expense?')">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-danger">🗑️</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if expenses.pages > 1 %}
+  <div class="card-footer">
+    <div class="pagination">
+      {% if expenses.has_prev %}
+      <a href="{{ url_for('expenses.index', page=expenses.prev_num, month=filter_month, year=filter_year, category=filter_cat) }}" class="page-link">‹</a>
+      {% endif %}
+      {% for p in expenses.iter_pages() %}
+        {% if p %}
+        <a href="{{ url_for('expenses.index', page=p, month=filter_month, year=filter_year, category=filter_cat) }}" class="page-link {% if p == expenses.page %}active{% endif %}">{{ p }}</a>
+        {% endif %}
+      {% endfor %}
+      {% if expenses.has_next %}
+      <a href="{{ url_for('expenses.index', page=expenses.next_num, month=filter_month, year=filter_year, category=filter_cat) }}" class="page-link">›</a>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon">💸</div>
+    <h3>No expense records</h3>
+    <p>Start tracking your spending</p>
+    <a href="{{ url_for('expenses.add') }}" class="btn btn-danger">Add First Expense</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

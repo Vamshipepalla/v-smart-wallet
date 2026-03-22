@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+{% block title %}Reports — Virtual Smart Wallet{% endblock %}
+{% block page_title %}Reports{% endblock %}
+
+{% block content %}
+<div class="card mb-20">
+  <div class="card-body" style="padding:16px 20px">
+    <form method="GET" action="{{ url_for('reports.index') }}" style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap">
+      <div class="form-group" style="margin:0;min-width:150px">
+        <label class="form-label">Report Type</label>
+        <select name="type" class="form-control" id="reportType" onchange="toggleFields()">
+          <option value="monthly" {% if report_type=='monthly' %}selected{% endif %}>Monthly</option>
+          <option value="yearly" {% if report_type=='yearly' %}selected{% endif %}>Yearly</option>
+          <option value="custom" {% if report_type=='custom' %}selected{% endif %}>Custom Range</option>
+        </select>
+      </div>
+      <div id="monthlyFields" style="display:flex;gap:12px;flex-wrap:wrap">
+        <div class="form-group" style="margin:0;min-width:130px">
+          <label class="form-label">Month</label>
+          <select name="month" class="form-control">
+            {% for m in range(1,13) %}
+            <option value="{{ m }}" {% if month==m %}selected{% endif %}>{{ ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1] }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group" style="margin:0;min-width:100px">
+          <label class="form-label">Year</label>
+          <select name="year" class="form-control">
+            {% for y in range(2022,2027) %}
+            <option value="{{ y }}" {% if year==y %}selected{% endif %}>{{ y }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div id="customFields" style="display:none;gap:12px;align-items:flex-end;flex-wrap:wrap">
+        <div class="form-group" style="margin:0">
+          <label class="form-label">Start Date</label>
+          <input type="date" name="start_date" class="form-control" value="{{ start_date }}">
+        </div>
+        <div class="form-group" style="margin:0">
+          <label class="form-label">End Date</label>
+          <input type="date" name="end_date" class="form-control" value="{{ end_date }}">
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary">Generate</button>
+      <a href="{{ url_for('reports.download_pdf', type=report_type, month=month, year=year, start_date=start_date.isoformat() if start_date else '', end_date=end_date.isoformat() if end_date else '') }}" class="btn btn-secondary">⬇ Download PDF</a>
+    </form>
+  </div>
+</div>
+
+<!-- Summary -->
+<div class="grid grid-4 mb-20" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
+  <div class="stat-card success">
+    <div class="stat-icon success">💰</div>
+    <div class="stat-label">Total Income</div>
+    <div class="stat-value">₹{{ "{:,.0f}".format(data.total_income) }}</div>
+    <div class="stat-sub">{{ period }}</div>
+  </div>
+  <div class="stat-card danger">
+    <div class="stat-icon danger">💸</div>
+    <div class="stat-label">Total Expenses</div>
+    <div class="stat-value">₹{{ "{:,.0f}".format(data.total_expense) }}</div>
+  </div>
+  <div class="stat-card {% if data.net_savings >= 0 %}primary{% else %}danger{% endif %}">
+    <div class="stat-icon {% if data.net_savings >= 0 %}primary{% else %}danger{% endif %}">{% if data.net_savings >= 0 %}📈{% else %}📉{% endif %}</div>
+    <div class="stat-label">Net Savings</div>
+    <div class="stat-value">₹{{ "{:,.0f}".format(data.net_savings) }}</div>
+  </div>
+  <div class="stat-card info">
+    <div class="stat-icon info">💹</div>
+    <div class="stat-label">Savings Rate</div>
+    <div class="stat-value">{{ "{:.1f}".format(data.savings_rate) }}%</div>
+  </div>
+</div>
+
+<div class="grid grid-2 mb-20">
+  <!-- Category Breakdown -->
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">📊 Category Breakdown</h3>
+    </div>
+    <div class="card-body" style="padding:0 0 16px">
+      {% if data.cat_breakdown %}
+        {% for cat_name, info in data.cat_breakdown %}
+        {% set pct = (info.amount / data.total_expense * 100) if data.total_expense > 0 else 0 %}
+        <div style="padding:12px 20px;border-bottom:1px solid var(--border)">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+            <span style="font-weight:600;font-size:14px">{{ info.icon }} {{ cat_name }}</span>
+            <span style="font-weight:700;color:var(--danger)">₹{{ "{:,.0f}".format(info.amount) }}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px">
+            <div class="progress-bar-wrap" style="flex:1">
+              <div class="progress-bar" style="width:{{ pct|round(1) }}%;background:{{ info.color }}"></div>
+            </div>
+            <span class="text-muted text-xs">{{ "{:.1f}".format(pct) }}%</span>
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty-state" style="padding:40px">
+          <div class="empty-icon">📊</div><p>No expense data</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Pie Chart -->
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">🥧 Spending Distribution</h3>
+    </div>
+    <div class="card-body">
+      <div class="chart-container" style="height:280px">
+        <canvas id="reportPie"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Transactions Table -->
+<div class="card">
+  <div class="card-header">
+    <h3 class="card-title">📋 All Transactions — {{ period }}</h3>
+    <span class="badge badge-secondary">{{ data.incomes|length + data.expenses|length }} records</span>
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr><th>Date</th><th>Description</th><th>Type</th><th>Category</th><th style="text-align:right">Amount</th></tr>
+      </thead>
+      <tbody>
+        {% for tx in data.all_transactions %}
+        <tr>
+          <td class="text-muted text-sm">{{ tx.date.strftime('%d %b %Y') }}</td>
+          <td style="font-weight:600">{{ tx.description[:40] }}{% if tx.description|length > 40 %}…{% endif %}</td>
+          <td><span class="badge badge-{% if tx.type=='income' %}success{% else %}danger{% endif %}">{{ tx.type_label }}</span></td>
+          <td class="text-muted text-sm">{{ tx.category }}</td>
+          <td style="text-align:right;font-weight:700;color:{% if tx.type=='income' %}var(--success){% else %}var(--danger){% endif %}">
+            {% if tx.type=='income' %}+{% else %}−{% endif %}₹{{ "{:,.2f}".format(tx.amount) }}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="text-center text-muted" style="padding:30px">No transactions in this period</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleFields() {
+  var type = document.getElementById('reportType').value;
+  var mf = document.getElementById('monthlyFields');
+  var cf = document.getElementById('customFields');
+  if (type === 'custom') { mf.style.display='none'; cf.style.display='flex'; }
+  else if (type === 'yearly') { mf.style.display='none'; cf.style.display='none'; }
+  else { mf.style.display='flex'; cf.style.display='none'; }
+}
+toggleFields();
+
+var catLabels = {{ cat_labels|safe }};
+var catValues = {{ cat_values|safe }};
+var catColors = {{ cat_colors|safe }};
+var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+var pieCtx = document.getElementById('reportPie');
+if (pieCtx && catValues.length > 0 && catValues.some(function(v){ return v>0; })) {
+  new Chart(pieCtx.getContext('2d'), {
+    type: 'doughnut',
+    data: { labels: catLabels, datasets: [{ data: catValues, backgroundColor: catColors, borderWidth: 2, borderColor: isDark?'#111827':'#fff' }] },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'bottom', labels: { color: isDark?'#94a3b8':'#64748b', font:{size:11}, padding:10 } },
+        tooltip: { callbacks: { label: function(c){ return c.label+': ₹'+c.raw.toLocaleString(); } } }
+      }
+    }
+  });
+} else if (pieCtx) {
+  pieCtx.parentElement.innerHTML = '<div class="empty-state" style="padding:40px"><div class="empty-icon">🥧</div><p>No spending data</p></div>';
+}
+</script>
+{% endblock %}

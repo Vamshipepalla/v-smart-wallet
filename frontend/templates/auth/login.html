@@ -1,0 +1,32 @@
+{% extends "auth/base.html" %}
+{% block title %}Login — Virtual Smart Wallet{% endblock %}
+{% block content %}
+<div class="auth-card">
+  <div class="auth-logo">
+    <div class="auth-logo-icon">💼</div>
+    <span class="auth-logo-text">Virtual Smart Wallet</span>
+  </div>
+  <h2 class="auth-title">Welcome back</h2>
+  <p class="auth-subtitle">Sign in to manage your finances</p>
+
+  <form method="POST" action="{{ url_for('auth.login') }}" class="auth-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-group">
+      <label class="form-label">Email Address</label>
+      <input type="email" name="email" class="form-control" placeholder="you@example.com" required autocomplete="email">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Password</label>
+      <input type="password" name="password" class="form-control" placeholder="••••••••" required autocomplete="current-password">
+    </div>
+    <div style="text-align:right;margin-bottom:20px;">
+      <a href="{{ url_for('auth.forgot_password') }}" class="auth-link" style="font-size:13px;">Forgot password?</a>
+    </div>
+    <button type="submit" class="btn btn-primary w-full btn-lg">Sign In →</button>
+  </form>
+
+  <div class="auth-footer">
+    Don't have an account? <a href="{{ url_for('auth.register') }}" class="auth-link">Create account</a>
+  </div>
+</div>
+{% endblock %}

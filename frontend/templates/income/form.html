@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}{{ action }} Income — Virtual Smart Wallet{% endblock %}
+{% block page_title %}{{ action }} Income{% endblock %}
+
+{% block content %}
+<div style="max-width:600px;margin:0 auto">
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">💰 {{ action }} Income</h3>
+      <a href="{{ url_for('income.index') }}" class="btn btn-sm btn-secondary">← Back</a>
+    </div>
+    <div class="card-body">
+      <form method="POST" action="{% if income %}{{ url_for('income.edit', id=income.id) }}{% else %}{{ url_for('income.add') }}{% endif %}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="grid grid-2">
+          <div class="form-group">
+            <label class="form-label">Amount (₹) *</label>
+            <input type="number" name="amount" class="form-control" step="0.01" min="0.01"
+                   value="{{ income.amount if income else '' }}" placeholder="0.00" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Date *</label>
+            <input type="date" name="date" class="form-control"
+                   value="{{ income.date.isoformat() if income else today }}" required>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Income Source *</label>
+          <input type="text" name="source" class="form-control"
+                 value="{{ income.source if income else '' }}" placeholder="e.g. Monthly Salary, Freelance Project" required maxlength="200">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Account</label>
+          <select name="account_id" class="form-control">
+            <option value="">-- Select Account --</option>
+            {% for acc in accounts %}
+            <option value="{{ acc.id }}" {% if income and income.account_id == acc.id %}selected{% endif %}>
+              {{ acc.name }} ({{ acc.account_type|title }})
+            </option>
+            {% endfor %}
+          </select>
+          <div class="form-hint">Link to an account to update its balance automatically</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Notes</label>
+          <textarea name="notes" class="form-control" placeholder="Optional notes about this income...">{{ income.notes if income else '' }}</textarea>
+        </div>
+        <div style="display:flex;gap:12px;justify-content:flex-end;margin-top:8px">
+          <a href="{{ url_for('income.index') }}" class="btn btn-secondary">Cancel</a>
+          <button type="submit" class="btn btn-success">{{ action }} Income</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

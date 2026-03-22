@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}{{ action }} Expense — Virtual Smart Wallet{% endblock %}
+{% block page_title %}{{ action }} Expense{% endblock %}
+
+{% block content %}
+<div style="max-width:600px;margin:0 auto">
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">💸 {{ action }} Expense</h3>
+      <a href="{{ url_for('expenses.index') }}" class="btn btn-sm btn-secondary">← Back</a>
+    </div>
+    <div class="card-body">
+      <form method="POST" action="{% if expense %}{{ url_for('expenses.edit', id=expense.id) }}{% else %}{{ url_for('expenses.add') }}{% endif %}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="grid grid-2">
+          <div class="form-group">
+            <label class="form-label">Amount (₹) *</label>
+            <input type="number" name="amount" class="form-control" step="0.01" min="0.01"
+                   value="{{ expense.amount if expense else '' }}" placeholder="0.00" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Date *</label>
+            <input type="date" name="date" class="form-control"
+                   value="{{ expense.date.isoformat() if expense else today }}" required>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Description *</label>
+          <input type="text" name="description" class="form-control"
+                 value="{{ expense.description if expense else '' }}" placeholder="e.g. Grocery shopping at BigBazaar" required maxlength="200">
+        </div>
+        <div class="grid grid-2">
+          <div class="form-group">
+            <label class="form-label">Category</label>
+            <select name="category_id" class="form-control">
+              <option value="">-- No Category --</option>
+              {% for cat in categories %}
+              <option value="{{ cat.id }}" {% if expense and expense.category_id == cat.id %}selected{% endif %}>
+                {{ cat.icon }} {{ cat.name }}
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Account</label>
+            <select name="account_id" class="form-control">
+              <option value="">-- No Account --</option>
+              {% for acc in accounts %}
+              <option value="{{ acc.id }}" {% if expense and expense.account_id == acc.id %}selected{% endif %}>
+                {{ acc.name }}
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Notes</label>
+          <textarea name="notes" class="form-control" placeholder="Optional notes...">{{ expense.notes if expense else '' }}</textarea>
+        </div>
+        <div style="display:flex;gap:12px;justify-content:flex-end;margin-top:8px">
+          <a href="{{ url_for('expenses.index') }}" class="btn btn-secondary">Cancel</a>
+          <button type="submit" class="btn btn-danger">{{ action }} Expense</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

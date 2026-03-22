@@ -1,0 +1,261 @@
+{% extends "base.html" %}
+{% block title %}Analytics — Virtual Smart Wallet{% endblock %}
+{% block page_title %}Analytics{% endblock %}
+
+{% block content %}
+<!-- Charts Row 1 -->
+<div class="grid grid-2 mb-20">
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">📊 Income vs Expenses (12 months)</h3>
+    </div>
+    <div class="card-body">
+      <div class="chart-container" style="height:280px">
+        <canvas id="barChart12"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">📈 Savings Rate (%)</h3>
+    </div>
+    <div class="card-body">
+      <div class="chart-container" style="height:280px">
+        <canvas id="savingsChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Category Pie -->
+<div class="grid grid-2 mb-20">
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">🥧 Spending by Category (All Time)</h3>
+    </div>
+    <div class="card-body">
+      <div class="chart-container" style="height:300px">
+        <canvas id="catPie"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">📊 Category-wise Bar</h3>
+    </div>
+    <div class="card-body">
+      <div class="chart-container" style="height:300px">
+        <canvas id="catBar"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ML Prediction -->
+<div class="grid grid-2 mb-20">
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">🤖 ML Expense Prediction</h3>
+      <span class="badge badge-primary">AI Powered</span>
+    </div>
+    <div class="card-body">
+      {% if prediction %}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
+        <div style="padding:16px;background:var(--bg3);border-radius:var(--radius);text-align:center">
+          <div class="text-muted text-xs mb-4">Next Month Prediction</div>
+          <div style="font-family:var(--font-display);font-size:26px;font-weight:700;color:var(--primary)">₹{{ "{:,.0f}".format(prediction.predicted_amount) }}</div>
+        </div>
+        <div style="padding:16px;background:var(--bg3);border-radius:var(--radius);text-align:center">
+          <div class="text-muted text-xs mb-4">Avg Monthly Spend</div>
+          <div style="font-family:var(--font-display);font-size:26px;font-weight:700;color:var(--text-primary)">₹{{ "{:,.0f}".format(prediction.avg_monthly) }}</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        <span class="badge badge-{% if prediction.trend == 'increasing' %}danger{% else %}success{% endif %}">
+          {% if prediction.trend == 'increasing' %}📈 Increasing trend{% else %}📉 Decreasing trend{% endif %}
+        </span>
+        <span class="badge badge-info">{{ prediction.months_analyzed }} months analyzed</span>
+        <span class="badge badge-secondary">R² Score: {{ prediction.r2_score }}</span>
+      </div>
+      {% elif pred_error %}
+      <div class="empty-state" style="padding:30px 20px">
+        <div class="empty-icon">🤖</div>
+        <p>{{ pred_error }}</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Anomaly Detection -->
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">🔍 Unusual Transactions</h3>
+      <span class="badge badge-warning">Anomaly Detection</span>
+    </div>
+    <div class="card-body" style="padding:12px 16px">
+      {% if anomalies %}
+        {% for a in anomalies %}
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border)">
+          <div>
+            <div style="font-weight:600;font-size:13px">{{ a.description[:35] }}{% if a.description|length > 35 %}…{% endif %}</div>
+            <div class="text-muted text-xs">{{ a.date }} · Z-score: {{ a.z_score }}</div>
+          </div>
+          <span style="color:var(--danger);font-weight:700">₹{{ "{:,.0f}".format(a.amount) }}</span>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty-state" style="padding:30px 20px">
+          <div class="empty-icon">✅</div>
+          <p>No unusual transactions detected</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Category Predictions -->
+{% if cat_predictions %}
+<div class="card">
+  <div class="card-header">
+    <h3 class="card-title">🔮 Category-wise Predictions (Next Month)</h3>
+    <span class="badge badge-primary">ML Powered</span>
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Category</th>
+          <th>Predicted Amount</th>
+          <th>Average</th>
+          <th>Trend</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for cp in cat_predictions %}
+        <tr>
+          <td>
+            <div style="display:flex;align-items:center;gap:8px">
+              <span style="font-size:16px">{{ cp.icon }}</span>
+              <span style="font-weight:600">{{ cp.category }}</span>
+            </div>
+          </td>
+          <td style="font-weight:700;color:var(--primary)">₹{{ "{:,.0f}".format(cp.predicted) }}</td>
+          <td class="text-muted">₹{{ "{:,.0f}".format(cp.avg) }}</td>
+          <td>
+            <span class="badge badge-{% if cp.trend == 'up' %}danger{% else %}success{% endif %}">
+              {% if cp.trend == 'up' %}📈 Rising{% else %}📉 Falling{% endif %}
+            </span>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+var months = {{ months_labels|safe }};
+var incData = {{ income_data|safe }};
+var expData = {{ expense_data|safe }};
+var catLabels = {{ cat_labels|safe }};
+var catColors = {{ cat_colors|safe }};
+var catValues = {{ cat_values|safe }};
+var savingsData = {{ savings_data|safe }};
+
+var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+var gridColor = isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.06)';
+var textColor = isDark ? '#94a3b8' : '#64748b';
+
+// Bar Chart 12
+new Chart(document.getElementById('barChart12').getContext('2d'), {
+  type: 'bar',
+  data: {
+    labels: months,
+    datasets: [
+      { label: 'Income', data: incData, backgroundColor: 'rgba(16,185,129,0.7)', borderRadius: 5 },
+      { label: 'Expenses', data: expData, backgroundColor: 'rgba(239,68,68,0.7)', borderRadius: 5 }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { labels: { color: textColor } } },
+    scales: {
+      x: { grid: { color: gridColor }, ticks: { color: textColor, maxRotation: 45 } },
+      y: { grid: { color: gridColor }, ticks: { color: textColor, callback: function(v){ return '₹'+v.toLocaleString(); } } }
+    }
+  }
+});
+
+// Savings line chart
+new Chart(document.getElementById('savingsChart').getContext('2d'), {
+  type: 'line',
+  data: {
+    labels: months,
+    datasets: [{
+      label: 'Savings Rate (%)',
+      data: savingsData,
+      borderColor: '#4f46e5',
+      backgroundColor: 'rgba(79,70,229,0.1)',
+      fill: true,
+      tension: 0.4,
+      pointRadius: 4,
+      pointBackgroundColor: '#4f46e5'
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { labels: { color: textColor } } },
+    scales: {
+      x: { grid: { color: gridColor }, ticks: { color: textColor, maxRotation: 45 } },
+      y: { grid: { color: gridColor }, ticks: { color: textColor, callback: function(v){ return v+'%'; } } }
+    }
+  }
+});
+
+// Category Pie
+if (catValues.length > 0 && catValues.some(function(v){ return v > 0; })) {
+  new Chart(document.getElementById('catPie').getContext('2d'), {
+    type: 'doughnut',
+    data: {
+      labels: catLabels,
+      datasets: [{ data: catValues, backgroundColor: catColors, borderWidth: 2, borderColor: isDark ? '#111827' : '#fff' }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'right', labels: { color: textColor, font: { size: 11 }, padding: 10 } },
+        tooltip: { callbacks: { label: function(c){ return c.label+': ₹'+c.raw.toLocaleString(); } } }
+      }
+    }
+  });
+} else {
+  document.getElementById('catPie').parentElement.innerHTML = '<div class="empty-state" style="padding:40px 20px"><div class="empty-icon">🥧</div><p>No category data yet</p></div>';
+}
+
+// Category Bar
+if (catValues.length > 0) {
+  new Chart(document.getElementById('catBar').getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: catLabels,
+      datasets: [{ label: 'Total Spent', data: catValues, backgroundColor: catColors, borderRadius: 5 }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: gridColor }, ticks: { color: textColor, callback: function(v){ return '₹'+v.toLocaleString(); } } },
+        y: { grid: { display: false }, ticks: { color: textColor, font: { size: 11 } } }
+      }
+    }
+  });
+} else {
+  document.getElementById('catBar').parentElement.innerHTML = '<div class="empty-state" style="padding:40px 20px"><div class="empty-icon">📊</div><p>No category data yet</p></div>';
+}
+</script>
+{% endblock %}

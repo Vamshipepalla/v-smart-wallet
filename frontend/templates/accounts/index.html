@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% block title %}Accounts — Virtual Smart Wallet{% endblock %}
+{% block page_title %}Accounts{% endblock %}
+
+{% block content %}
+<div class="section-header">
+  <div class="section-title">🏦 Wallet Accounts</div>
+  <button class="btn btn-primary" onclick="document.getElementById('addModal').classList.add('active')" type="button">+ Add Account</button>
+</div>
+
+<div class="grid grid-3">
+  {% for stat in account_stats %}
+  {% set acc = stat.account %}
+  <div class="account-card" style="border-left:4px solid {{ acc.color }}">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px">
+      <div style="display:flex;align-items:center;gap:12px">
+        <div style="width:46px;height:46px;border-radius:14px;background:{{ acc.color }}22;display:flex;align-items:center;justify-content:center;font-size:22px">
+          {% if acc.account_type == 'cash' %}💵
+          {% elif acc.account_type == 'bank' %}🏦
+          {% elif acc.account_type == 'upi' %}📱
+          {% elif acc.account_type == 'credit' %}💳
+          {% elif acc.account_type == 'savings' %}🐷
+          {% else %}💰{% endif %}
+        </div>
+        <div>
+          <div style="font-weight:700;font-size:16px">{{ acc.name }}</div>
+          <span class="badge badge-secondary">{{ acc.account_type|title }}</span>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px">
+        <button class="btn btn-sm btn-secondary" onclick="openEdit({{ acc.id }}, '{{ acc.name }}', '{{ acc.account_type }}', '{{ acc.color }}')" type="button">✏️</button>
+        <form method="POST" action="{{ url_for('accounts.delete', id=acc.id) }}" onsubmit="return confirm('Delete {{ acc.name }}? Transactions will be unlinked.')">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-sm btn-danger">🗑️</button>
+        </form>
+      </div>
+    </div>
+    <div style="font-family:var(--font-display);font-size:28px;font-weight:700;color:{% if acc.balance >= 0 %}var(--success){% else %}var(--danger){% endif %};margin-bottom:16px">
+      ₹{{ "{:,.2f}".format(acc.balance) }}
+    </div>
+    <div style="display:flex;justify-content:space-between;padding-top:12px;border-top:1px solid var(--border)">
+      <div>
+        <div class="text-muted text-xs">Income</div>
+        <div style="color:var(--success);font-weight:600;font-size:14px">+₹{{ "{:,.0f}".format(stat.total_income) }}</div>
+      </div>
+      <div style="text-align:right">
+        <div class="text-muted text-xs">Expenses</div>
+        <div style="color:var(--danger);font-weight:600;font-size:14px">−₹{{ "{:,.0f}".format(stat.total_expense) }}</div>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="card" style="grid-column:1/-1">
+    <div class="empty-state">
+      <div class="empty-icon">🏦</div>
+      <h3>No accounts yet</h3>
+      <p>Create your first account to start tracking</p>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Add Modal -->
+<div class="modal-overlay" id="addModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 class="modal-title">➕ Add Account</h3>
+      <button class="modal-close" onclick="document.getElementById('addModal').classList.remove('active')" type="button">×</button>
+    </div>
+    <div class="modal-body">
+      <form method="POST" action="{{ url_for('accounts.add') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group">
+          <label class="form-label">Account Name *</label>
+          <input type="text" name="name" class="form-control" placeholder="e.g. SBI Savings, Cash Wallet" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Account Type *</label>
+          <select name="account_type" class="form-control" required>
+            {% for at in account_types %}
+            <option value="{{ at }}">{{ at|title }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Opening Balance (₹)</label>
+          <input type="number" name="balance" class="form-control" step="0.01" value="0" placeholder="0.00">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Color</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
+            {% for color in colors %}
+            <label style="cursor:pointer">
+              <input type="radio" name="color" value="{{ color }}" style="display:none" {% if loop.first %}checked{% endif %}>
+              <div style="width:28px;height:28px;border-radius:50%;background:{{ color }};border:3px solid transparent;transition:border-color 0.2s" onclick="this.style.borderColor='var(--text-primary)'"></div>
+            </label>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="modal-footer" style="padding:0;border:none;margin-top:8px">
+          <button type="button" onclick="document.getElementById('addModal').classList.remove('active')" class="btn btn-secondary">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create Account</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Modal -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 class="modal-title">✏️ Edit Account</h3>
+      <button class="modal-close" onclick="document.getElementById('editModal').classList.remove('active')" type="button">×</button>
+    </div>
+    <div class="modal-body">
+      <form method="POST" id="editForm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group">
+          <label class="form-label">Account Name *</label>
+          <input type="text" name="name" id="editName" class="form-control" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Account Type *</label>
+          <select name="account_type" id="editType" class="form-control">
+            {% for at in account_types %}
+            <option value="{{ at }}">{{ at|title }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Color</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
+            {% for color in colors %}
+            <label style="cursor:pointer">
+              <input type="radio" name="color" value="{{ color }}" style="display:none">
+              <div style="width:28px;height:28px;border-radius:50%;background:{{ color }};border:3px solid transparent;transition:border-color 0.2s" onclick="this.style.borderColor='var(--text-primary)'"></div>
+            </label>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="modal-footer" style="padding:0;border:none;margin-top:8px">
+          <button type="button" onclick="document.getElementById('editModal').classList.remove('active')" class="btn btn-secondary">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+function openEdit(id, name, type, color) {
+  document.getElementById('editForm').action = '/accounts/edit/' + id;
+  document.getElementById('editName').value = name;
+  document.getElementById('editType').value = type;
+  document.getElementById('editModal').classList.add('active');
+}
+document.querySelectorAll('.modal-overlay').forEach(function(overlay) {
+  overlay.addEventListener('click', function(e) {
+    if (e.target === this) this.classList.remove('active');
+  });
+});
+</script>
+{% endblock %}
